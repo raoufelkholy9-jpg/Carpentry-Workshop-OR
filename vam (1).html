@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مُحسّن النقل الذكي | Vogel's Approximation Method (VAM)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Cairo & Tajawal -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            cairo: ['Cairo', 'Tajawal', 'sans-serif'],
+          },
+          colors: {
+            obsidian: '#0b0f19',
+            slateDeep: '#111827',
+            cyanGlow: '#00f2fe',
+            emeraldGlow: '#10b981',
+            amberGlow: '#f59e0b',
+            pinkGlow: '#f43f5e',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Global Obsidian Futuristic Theme & Subtle Grid */
+    body {
+      font-family: 'Cairo', 'Tajawal', sans-serif;
+      background-color: #0b0f19;
+      background-image:
+        linear-gradient(to right, rgba(0, 242, 254, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 242, 254, 0.04) 1px, transparent 1px),
+        radial-gradient(circle at 15% 15%, rgba(0, 242, 254, 0.09), transparent 35%),
+        radial-gradient(circle at 85% 80%, rgba(16, 185, 129, 0.08), transparent 35%);
+      background-size: 40px 40px, 40px 40px, 100% 100%, 100% 100%;
+      color: #e2e8f0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Glassmorphic Card */
+    .glass-card {
+      background: rgba(17, 24, 39, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .glass-card-cyan {
+      border-color: rgba(0, 242, 254, 0.25);
+      box-shadow: 0 0 25px rgba(0, 242, 254, 0.08);
+    }
+
+    /* Glow Text & Borders */
+    .text-glow-cyan {
+      text-shadow: 0 0 16px rgba(0, 242, 254, 0.55);
+    }
+    .text-glow-emerald {
+      text-shadow: 0 0 16px rgba(16, 185, 129, 0.55);
+    }
+    .cell-active {
+      border-color: #00f2fe !important;
+      background: rgba(0, 242, 254, 0.14) !important;
+      box-shadow: 0 0 20px rgba(0, 242, 254, 0.35), inset 0 0 12px rgba(0, 242, 254, 0.2);
+      animation: pulseCell 1.4s ease-in-out infinite;
+    }
+    @keyframes pulseCell {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+
+    .cell-allocated {
+      background: rgba(16, 185, 129, 0.10);
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+
+    .cell-crossed {
+      opacity: 0.32;
+      filter: grayscale(0.7);
+      position: relative;
+    }
+    .cell-crossed::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 6px,
+        rgba(244, 63, 94, 0.12) 6px,
+        rgba(244, 63, 94, 0.12) 8px
+      );
+      pointer-events: none;
+      border-radius: inherit;
+    }
+
+    .penalty-max {
+      background: rgba(245, 158, 11, 0.22) !important;
+      border-color: #f59e0b !important;
+      color: #fde68a !important;
+      box-shadow: 0 0 16px rgba(245, 158, 11, 0.4);
+      font-weight: 900;
+    }
+
+    /* Animated SVG Flow Particles */
+    @keyframes flowDash {
+      to {
+        stroke-dashoffset: -48;
+      }
+    }
+    .flow-line-animated {
+      stroke-dasharray: 10 14;
+      animation: flowDash 1.2s linear infinite;
+    }
+    .flow-line-active {
+      stroke-dasharray: 14 10;
+      animation: flowDash 0.65s linear infinite;
+      filter: drop-shadow(0 0 6px #00f2fe);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0f19;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(0, 242, 254, 0.3);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(0, 242, 254, 0.6);
+    }
+
+    /* Input Styling for Custom Matrix */
+    .matrix-input {
+      background: rgba(11, 15, 25, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #f8fafc;
+      text-align: center;
+      border-radius: 0.5rem;
+      transition: all 0.2s;
+    }
+    .matrix-input:focus {
+      outline: none;
+      border-color: #00f2fe;
+      box-shadow: 0 0 10px rgba(0, 242, 254, 0.3);
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-5 lg:p-6">
+
+  <!-- Main Container -->
+  <div class="max-w-[1440px] mx-auto space-y-5">
+
+    <!-- Header -->
+    <header class="glass-card glass-card-cyan rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-400/20 to-emerald-400/20 border border-cyan-400/40 flex items-center justify-center shadow-[0_0_20px_rgba(0,242,254,0.2)]">
+          <i class="fa-solid fa-route text-cyan-300 text-2xl"></i>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white flex items-center gap-2 flex-wrap">
+            <span>مُحسّن النقل الذكي</span>
+            <span class="text-cyan-400 text-glow-cyan text-base sm:text-lg font-bold">| Vogel's Approximation Method (VAM)</span>
+          </h1>
+          <p class="text-slate-400 text-xs sm:text-sm mt-0.5">
+            منصة تفاعلية لحل مشكلة النقل (Transportation Problem) — بحوث العمليات (المحاضرة #9)
+          </p>
+        </div>
+      </div>
+
+      <!-- Preset Selector -->
+      <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+        <button onclick="selectPreset('powerco')" id="preset-powerco" class="preset-btn flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all border border-cyan-400/50 bg-cyan-500/20 text-cyan-200 shadow-[0_0_15px_rgba(0,242,254,0.2)]">
+          <i class="fa-solid fa-bolt ml-1.5"></i>شركة Powerco للطاقة
+        </button>
+        <button onclick="selectPreset('pelangi')" id="preset-pelangi" class="preset-btn flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10">
+          <i class="fa-solid fa-chair ml-1.5"></i>أثاث Pelangi للمدارس
+        </button>
+        <button onclick="selectPreset('custom')" id="preset-custom" class="preset-btn flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10">
+          <i class="fa-solid fa-sliders ml-1.5"></i>مشكلة مخصصة
+        </button>
+      </div>
+    </header>
+
+    <!-- Custom Editor Drawer (Visible only in custom mode) -->
+    <section id="custom-editor" class="hidden glass-card rounded-2xl p-4 sm:p-5 border border-amber-400/30">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square text-amber-400"></i>
+          <h2 class="font-bold text-white text-base">تعديل بيانات المشكلة المخصصة</h2>
+          <span class="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">موازنة تلقائية عند عدم التساوي</span>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <label class="text-slate-300">المصادر:</label>
+          <select id="custom-rows" onchange="rebuildCustomInputs()" class="matrix-input px-2 py-1 text-xs">
+            <option value="2">2</option>
+            <option value="3" selected>3</option>
+            <option value="4">4</option>
+          </select>
+          <label class="text-slate-300 mr-2">الوجهات:</label>
+          <select id="custom-cols" onchange="rebuildCustomInputs()" class="matrix-input px-2 py-1 text-xs">
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4" selected>4</option>
+            <option value="5">5</option>
+          </select>
+          <button onclick="applyCustomProblem()" class="mr-2 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold transition">
+            <i class="fa-solid fa-check ml-1"></i>تطبيق وحل
+          </button>
+        </div>
+      </div>
+      <div id="custom-grid-wrapper" class="overflow-x-auto"></div>
+      <div id="balance-notice" class="hidden mt-3 text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2 flex items-center gap-2">
+        <i class="fa-solid fa-scale-unbalanced"></i>
+        <span id="balance-notice-text"></span>
+      </div>
+    </section>
+
+    <!-- Method Switcher & Step Controls -->
+    <section class="glass-card rounded-2xl p-3 sm:p-4 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-4">
+      <!-- Method Tabs -->
+      <div class="flex flex-wrap gap-2">
+        <button onclick="selectMethod('VAM')" id="tab-VAM" class="method-tab flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all border border-cyan-400 bg-gradient-to-l from-cyan-500/25 to-emerald-500/20 text-white shadow-[0_0_20px_rgba(0,242,254,0.2)] flex items-center justify-center gap-2">
+          <i class="fa-solid fa-star text-amber-400"></i>
+          <span>طريقة فوغل التقريبية (VAM)</span>
+        </button>
+        <button onclick="selectMethod('LCM')" id="tab-LCM" class="method-tab flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 flex items-center justify-center gap-2">
+          <i class="fa-solid fa-coins text-emerald-400"></i>
+          <span>أقل تكلفة (LCM)</span>
+        </button>
+        <button onclick="selectMethod('NWCR')" id="tab-NWCR" class="method-tab flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 flex items-center justify-center gap-2">
+          <i class="fa-solid fa-compass text-sky-400"></i>
+          <span>الزاوية الشمالية الغربية (NWCR)</span>
+        </button>
+      </div>
+
+      <!-- Animation & Step Controls -->
+      <div class="flex flex-wrap items-center justify-center xl:justify-end gap-2">
+        <button onclick="resetSolver()" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-bold transition" title="إعادة تعيين">
+          <i class="fa-solid fa-rotate-right ml-1"></i>إعادة تعيين
+        </button>
+        <button onclick="prevStep()" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-bold transition">
+          <i class="fa-solid fa-forward-step ml-1"></i>الخطوة السابقة
+        </button>
+        <button onclick="toggleAutoPlay()" id="btn-autoplay" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-extrabold transition shadow-[0_0_15px_rgba(0,242,254,0.3)]">
+          <i class="fa-solid fa-play ml-1"></i>تشغيل تلقائي
+        </button>
+        <button onclick="nextStep()" class="px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-xs font-bold transition">
+          الخطوة التالية<i class="fa-solid fa-backward-step mr-1"></i>
+        </button>
+        <button onclick="jumpToFinal()" class="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-bold transition">
+          <i class="fa-solid fa-flag-checkered ml-1"></i>الحل النهائي
+        </button>
+      </div>
+    </section>
+
+    <!-- Live Explanation Banner -->
+    <section class="glass-card rounded-2xl p-4 border-r-4 border-r-cyan-400 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-lg bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center shrink-0 mt-0.5">
+          <i class="fa-solid fa-robot text-cyan-300"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <span id="step-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/30">الخطوة 0 / 0</span>
+            <span id="method-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">VAM</span>
+          </div>
+          <p id="explanation-text" class="text-sm sm:text-base text-slate-100 leading-relaxed font-medium">
+            اضغط على "الخطوة التالية" أو "تشغيل تلقائي" لبدء حل مشكلة النقل خطوة بخطوة.
+          </p>
+        </div>
+      </div>
+
+      <div class="shrink-0 bg-slate-900/80 border border-white/10 rounded-xl px-4 py-2 text-center min-w-[140px]">
+        <div class="text-[11px] text-slate-400">التكلفة الحالية</div>
+        <div id="current-cost-display" class="text-xl font-black text-emerald-400 text-glow-emerald">$0</div>
+      </div>
+    </section>
+
+    <!-- Main Workspace: Matrix + Live SVG Network Flow -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+
+      <!-- Transportation Matrix (Left/Right in RTL = Primary) -->
+      <section class="xl:col-span-7 glass-card rounded-2xl p-4 sm:p-5 flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
+            <i class="fa-solid fa-table-cells text-cyan-400"></i>
+            <span>مصفوفة النقل التفاعلية</span>
+          </h2>
+          <div class="flex items-center gap-3 text-[11px] text-slate-400">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-cyan-400/40 border border-cyan-400"></span>خلية نشطة</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-400/30 border border-emerald-400"></span>مُخصّصة</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400/40 border border-amber-400"></span>أعلى غرامة</span>
+          </div>
+        </div>
+
+        <div id="matrix-container" class="overflow-x-auto flex-1 flex items-center"></div>
+      </section>
+
+      <!-- Live Interactive Network Flow Graph (SVG) -->
+      <section class="xl:col-span-5 glass-card rounded-2xl p-4 sm:p-5 flex flex-col relative">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
+            <i class="fa-solid fa-diagram-project text-emerald-400"></i>
+            <span>مخطط تدفق الشبكة المباشر</span>
+          </h2>
+          <span class="text-[11px] text-slate-400">مرّر الفأرة على المسار للتفاصيل</span>
+        </div>
+
+        <div id="svg-wrapper" class="relative flex-1 min-h-[340px] w-full rounded-xl bg-[#090d16]/80 border border-white/5 overflow-hidden flex items-center justify-center">
+          <svg id="network-svg" viewBox="0 0 560 360" class="w-full h-full"></svg>
+          <!-- Hover Tooltip -->
+          <div id="svg-tooltip" class="hidden pointer-events-none fixed z-50 px-3 py-2 rounded-xl bg-slate-950/95 border border-cyan-400/50 text-xs text-white shadow-[0_0_20px_rgba(0,242,254,0.25)]"></div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- Method Comparison Dashboard -->
+    <section class="glass-card rounded-2xl p-4 sm:p-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+        <h2 class="text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
+          <i class="fa-solid fa-chart-bar text-amber-400"></i>
+          <span>لوحة مقارنة كفاءة الطرق الثلاث</span>
+        </h2>
+        <div id="savings-badge" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-extrabold">
+          <i class="fa-solid fa-trophy text-amber-400"></i>
+          <span id="savings-text">جاري الحساب...</span>
+        </div>
+      </div>
+
+      <div id="comparison-bars" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+    </section>
+
+    <footer class="text-center text-xs text-slate-500 pb-2">
+      مبني لبيان كفاءة خوارزمية فوغل التقريبية (VAM) مقارنة بطريقتي LCM وNWCR — بحوث العمليات (المحاضرة #9)
+    </footer>
+  </div>
+
+  <!-- Application Script -->
+  <script>
+    // =========================================================================
+    // 1. Presets & Global State
+    // =========================================================================
+    const PRESETS = {
+      powerco: {
+        name: 'شركة Powerco للطاقة',
+        sources: ['محطة 1', 'محطة 2', 'محطة 3'],
+        destinations: ['مدينة 1', 'مدينة 2', 'مدينة 3', 'مدينة 4'],
+        supply: [35, 50, 40],
+        demand: [45, 20, 30, 30],
+        costs: [
+          [8, 6, 10, 9],
+          [9, 12, 13, 7],
+          [14, 9, 16, 5]
+        ]
+      },
+      pelangi: {
+        name: 'أثاث Pelangi للمدارس',
+        sources: ['مصنع 1', 'مصنع 2', 'مصنع 3'],
+        destinations: ['مدرسة 1', 'مدرسة 2', 'مدرسة 3'],
+        supply: [150, 175, 275],
+        demand: [300, 100, 200],
+        costs: [
+          [11, 7, 10],
+          [12, 6, 4],
+          [15, 10, 6]
+        ]
+      }
+    };
+
+    let currentPresetKey = 'powerco';
+    let problem = deepClone(PRESETS.powerco);
+    let currentMethod = 'VAM';
+    let steps = [];
+    let currentStepIndex = 0;
+    let autoPlayTimer = null;
+    let comparisonResults = { NWCR: 0, LCM: 0, VAM: 0 };
+
+    function deepClone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    // =========================================================================
+    // 2. Balance Unbalanced Problems Automatically
+    // =========================================================================
+    function balanceProblem(raw) {
+      const p = deepClone(raw);
+      const totalSupply = p.supply.reduce((a, b) => a + b, 0);
+      const totalDemand = p.demand.reduce((a, b) => a + b, 0);
+      p.isBalanced = totalSupply === totalDemand;
+      p.balanceMessage = '';
+
+      if (totalSupply > totalDemand) {
+        const diff = totalSupply - totalDemand;
+        p.destinations.push('وهمية');
+        p.demand.push(diff);
+        p.costs.forEach(row => row.push(0));
+        p.balanceMessage = `إجمالي العرض (${totalSupply}) أكبر من إجمالي الطلب (${totalDemand}) — تمت إضافة وجهة وهمية بطلب ${diff} وتكلفة 0.`;
+      } else if (totalDemand > totalSupply) {
+        const diff = totalDemand - totalSupply;
+        p.sources.push('وهمي');
+        p.supply.push(diff);
+        p.costs.push(new Array(p.destinations.length).fill(0));
+        p.balanceMessage = `إجمالي الطلب (${totalDemand}) أكبر من إجمالي العرض (${totalSupply}) — تمت إضافة مصدر وهمي بعرض ${diff} وتكلفة 0.`;
+      }
+      return p;
+    }
+
+    // =========================================================================
+    // 3. Mathematically Accurate Solver Algorithms (NWCR, LCM, VAM)
+    //    Each produces an array of step snapshots for interactive animation
+    // =========================================================================
+    function solveNWCR(prob) {
+      const m = prob.supply.length;
+      const n = prob.demand.length;
+      const remS = [...prob.supply];
+      const remD = [...prob.demand];
+      const alloc = Array.from({ length: m }, () => Array(n).fill(null));
+      const rowDone = Array(m).fill(false);
+      const colDone = Array(n).fill(false);
+      const history = [];
+      let totalCost = 0;
+
+      history.push({
+        alloc: deepClone(alloc),
+        remS: [...remS],
+        remD: [...remD],
+        rowDone: [...rowDone],
+        colDone: [...colDone],
+        activeCell: null,
+        rowPenalties: null,
+        colPenalties: null,
+        maxPenaltyType: null,
+        maxPenaltyIndex: -1,
+        totalCost: 0,
+        explanation: 'الحالة الابتدائية لطريقة الزاوية الشمالية الغربية (NWCR): نبدأ من أعلى خلية على اليسار (الصف 1، العمود 1).'
+      });
+
+      let r = 0, c = 0;
+      while (r < m && c < n) {
+        const qty = Math.min(remS[r], remD[c]);
+        alloc[r][c] = qty;
+        const stepCost = qty * prob.costs[r][c];
+        totalCost += stepCost;
+        remS[r] -= qty;
+        remD[c] -= qty;
+
+        let msg = `نختار خلية الزاوية المتاحة (${prob.sources[r]} ← ${prob.destinations[c]}) بتكلفة $${prob.costs[r][c]}. نخصص ${qty} وحدة (تكلفة الشحنة = $${stepCost}). `;
+
+        const rZero = remS[r] === 0;
+        const cZero = remD[c] === 0;
+
+        if (rZero && cZero && (r < m - 1 || c < n - 1)) {
+          rowDone[r] = true;
+          colDone[c] = true;
+          msg += `تم إشباع ${prob.sources[r]} و${prob.destinations[c]} معاً.`;
+          history.push({
+            alloc: deepClone(alloc),
+            remS: [...remS],
+            remD: [...remD],
+            rowDone: [...rowDone],
+            colDone: [...colDone],
+            activeCell: [r, c],
+            rowPenalties: null,
+            colPenalties: null,
+            maxPenaltyType: null,
+            maxPenaltyIndex: -1,
+            totalCost,
+            explanation: msg
+          });
+          r++;
+          c++;
+        } else if (rZero) {
+          rowDone[r] = true;
+          msg += `تم استنفاد عرض ${prob.sources[r]} وشطب صفه، ننتقل للأسفل.`;
+          history.push({
+            alloc: deepClone(alloc),
+            remS: [...remS],
+            remD: [...remD],
+            rowDone: [...rowDone],
+            colDone: [...colDone],
+            activeCell: [r, c],
+            rowPenalties: null,
+            colPenalties: null,
+            maxPenaltyType: null,
+            maxPenaltyIndex: -1,
+            totalCost,
+            explanation: msg
+          });
+          r++;
+        } else {
+          colDone[c] = true;
+          msg += `تم إشباع طلب ${prob.destinations[c]} وشطب عموده، ننتقل لليمين.`;
+          history.push({
+            alloc: deepClone(alloc),
+            remS: [...remS],
+            remD: [...remD],
+            rowDone: [...rowDone],
+            colDone: [...colDone],
+            activeCell: [r, c],
+            rowPenalties: null,
+            colPenalties: null,
+            maxPenaltyType: null,
+            maxPenaltyIndex: -1,
+            totalCost,
+            explanation: msg
+          });
+          c++;
+        }
+      }
+
+      history[history.length - 1].explanation += ` — اكتمل الحل المبدئي بإجمالي تكلفة $${totalCost}.`;
+      return { steps: history, totalCost };
+    }
+
+    function solveLCM(prob) {
+      const m = prob.supply.length;
+      const n = prob.demand.length;
+      const remS = [...prob.supply];
+      const remD = [...prob.demand];
+      const alloc = Array.from({ length: m }, () => Array(n).fill(null));
+      const rowDone = Array(m).fill(false);
+      const colDone = Array(n).fill(false);
+      const history = [];
+      let totalCost = 0;
+
+      history.push({
+        alloc: deepClone(alloc),
+        remS: [...remS],
+        remD: [...remD],
+        rowDone: [...rowDone],
+        colDone: [...colDone],
+        activeCell: null,
+        rowPenalties: null,
+        colPenalties: null,
+        maxPenaltyType: null,
+        maxPenaltyIndex: -1,
+        totalCost: 0,
+        explanation: 'الحالة الابتدائية لطريقة أقل تكلفة (LCM): نبحث في كل خطوة عن الخلية ذات أقل تكلفة وحدة غير مشطوبة.'
+      });
+
+      while (true) {
+        const activeRows = rowDone.map((d, i) => (!d ? i : -1)).filter(i => i !== -1);
+        const activeCols = colDone.map((d, j) => (!d ? j : -1)).filter(j => j !== -1);
+        if (activeRows.length === 0 || activeCols.length === 0) break;
+
+        let bestR = -1, bestC = -1, minCost = Infinity;
+        for (const r of activeRows) {
+          for (const c of activeCols) {
+            if (prob.costs[r][c] < minCost) {
+              minCost = prob.costs[r][c];
+              bestR = r;
+              bestC = c;
+            } else if (prob.costs[r][c] === minCost) {
+              // Tie-break by max allocatable quantity
+              if (Math.min(remS[r], remD[c]) > Math.min(remS[bestR], remD[bestC])) {
+                bestR = r;
+                bestC = c;
+              }
+            }
+          }
+        }
+
+        const qty = Math.min(remS[bestR], remD[bestC]);
+        alloc[bestR][bestC] = qty;
+        const stepCost = qty * prob.costs[bestR][bestC];
+        totalCost += stepCost;
+        remS[bestR] -= qty;
+        remD[bestC] -= qty;
+
+        let msg = `أقل تكلفة متاحة هي $${minCost} في الخلية (${prob.sources[bestR]} ← ${prob.destinations[bestC]}). نخصص ${qty} وحدة (تكلفة = $${stepCost}). `;
+
+        if (remS[bestR] === 0 && remD[bestC] === 0) {
+          rowDone[bestR] = true;
+          colDone[bestC] = true;
+          msg += `تم إشباع ${prob.sources[bestR]} و${prob.destinations[bestC]} معاً.`;
+        } else if (remS[bestR] === 0) {
+          rowDone[bestR] = true;
+          msg += `تم استنفاد عرض ${prob.sources[bestR]} وشطب صفه.`;
+        } else {
+          colDone[bestC] = true;
+          msg += `تم إشباع طلب ${prob.destinations[bestC]} وشطب عموده.`;
+        }
+
+        history.push({
+          alloc: deepClone(alloc),
+          remS: [...remS],
+          remD: [...remD],
+          rowDone: [...rowDone],
+          colDone: [...colDone],
+          activeCell: [bestR, bestC],
+          rowPenalties: null,
+          colPenalties: null,
+          maxPenaltyType: null,
+          maxPenaltyIndex: -1,
+          totalCost,
+          explanation: msg
+        });
+      }
+
+      history[history.length - 1].explanation += ` — اكتمل الحل المبدئي بإجمالي تكلفة $${totalCost}.`;
+      return { steps: history, totalCost };
+    }
+
+    function computePenalty(vals) {
+      if (vals.length === 0) return null;
+      if (vals.length === 1) return vals[0];
+      const sorted = [...vals].sort((a, b) => a - b);
+      return sorted[1] - sorted[0];
+    }
+
+    function solveVAM(prob) {
+      const m = prob.supply.length;
+      const n = prob.demand.length;
+      const remS = [...prob.supply];
+      const remD = [...prob.demand];
+      const alloc = Array.from({ length: m }, () => Array(n).fill(null));
+      const rowDone = Array(m).fill(false);
+      const colDone = Array(n).fill(false);
+      const history = [];
+      let totalCost = 0;
+
+      history.push({
+        alloc: deepClone(alloc),
+        remS: [...remS],
+        remD: [...remD],
+        rowDone: [...rowDone],
+        colDone: [...colDone],
+        activeCell: null,
+        rowPenalties: Array(m).fill(null),
+        colPenalties: Array(n).fill(null),
+        maxPenaltyType: null,
+        maxPenaltyIndex: -1,
+        totalCost: 0,
+        explanation: 'الحالة الابتدائية لطريقة فوغل التقريبية (VAM): نحسب غرامة (Penalty) كل صف وكل عمود كالفرق بين أقل تكلفتين متاحتين.'
+      });
+
+      while (true) {
+        const activeRows = rowDone.map((d, i) => (!d ? i : -1)).filter(i => i !== -1);
+        const activeCols = colDone.map((d, j) => (!d ? j : -1)).filter(j => j !== -1);
+        if (activeRows.length === 0 || activeCols.length === 0) break;
+
+        const rowPenalties = Array(m).fill(null);
+        const colPenalties = Array(n).fill(null);
+
+        for (const r of activeRows) {
+          const vals = activeCols.map(c => prob.costs[r][c]);
+          rowPenalties[r] = computePenalty(vals);
+        }
+        for (const c of activeCols) {
+          const vals = activeRows.map(r => prob.costs[r][c]);
+          colPenalties[c] = computePenalty(vals);
+        }
+
+        // If only 1 row or 1 col remains, allocate using minimum cost directly
+        let bestR = -1, bestC = -1;
+        let maxPenType = null, maxPenIdx = -1, maxPenVal = -1;
+
+        if (activeRows.length === 1) {
+          bestR = activeRows[0];
+          let minC = Infinity;
+          for (const c of activeCols) {
+            if (prob.costs[bestR][c] < minC) {
+              minC = prob.costs[bestR][c];
+              bestC = c;
+            }
+          }
+          maxPenType = 'row';
+          maxPenIdx = bestR;
+          maxPenVal = rowPenalties[bestR];
+        } else if (activeCols.length === 1) {
+          bestC = activeCols[0];
+          let minC = Infinity;
+          for (const r of activeRows) {
+            if (prob.costs[r][bestC] < minC) {
+              minC = prob.costs[r][bestC];
+              bestR = r;
+            }
+          }
+          maxPenType = 'col';
+          maxPenIdx = bestC;
+          maxPenVal = colPenalties[bestC];
+        } else {
+          // Find greatest penalty (tie-break by smallest min cost in that row/col)
+          let tieMinCost = Infinity;
+
+          for (const r of activeRows) {
+            const pen = rowPenalties[r];
+            const minInRow = Math.min(...activeCols.map(c => prob.costs[r][c]));
+            if (pen > maxPenVal || (pen === maxPenVal && minInRow < tieMinCost)) {
+              maxPenVal = pen;
+              tieMinCost = minInRow;
+              maxPenType = 'row';
+              maxPenIdx = r;
+            }
+          }
+          for (const c of activeCols) {
+            const pen = colPenalties[c];
+            const minInCol = Math.min(...activeRows.map(r => prob.costs[r][c]));
+            if (pen > maxPenVal || (pen === maxPenVal && minInCol < tieMinCost)) {
+              maxPenVal = pen;
+              tieMinCost = minInCol;
+              maxPenType = 'col';
+              maxPenIdx = c;
+            }
+          }
+
+          if (maxPenType === 'row') {
+            bestR = maxPenIdx;
+            let minC = Infinity;
+            for (const c of activeCols) {
+              if (prob.costs[bestR][c] < minC) {
+                minC = prob.costs[bestR][c];
+                bestC = c;
+              }
+            }
+          } else {
+            bestC = maxPenIdx;
+            let minC = Infinity;
+            for (const r of activeRows) {
+              if (prob.costs[r][bestC] < minC) {
+                minC = prob.costs[r][bestC];
+                bestR = r;
+              }
+            }
+          }
+        }
+
+        const qty = Math.min(remS[bestR], remD[bestC]);
+        const unitCost = prob.costs[bestR][bestC];
+        const stepCost = qty * unitCost;
+        alloc[bestR][bestC] = qty;
+        totalCost += stepCost;
+        remS[bestR] -= qty;
+        remD[bestC] -= qty;
+
+        const targetLabel = maxPenType === 'row'
+          ? `صف (${prob.sources[maxPenIdx]})`
+          : `عمود (${prob.destinations[maxPenIdx]})`;
+
+        let msg = `أعلى غرامة هي ${maxPenVal} في ${targetLabel}. أقل تكلفة فيه هي $${unitCost} عند الخلية (${prob.sources[bestR]} ← ${prob.destinations[bestC]}). نخصص ${qty} وحدة (تكلفة = $${stepCost}). `;
+
+        if (remS[bestR] === 0 && remD[bestC] === 0) {
+          rowDone[bestR] = true;
+          colDone[bestC] = true;
+          msg += `تم إشباع ${prob.sources[bestR]} و${prob.destinations[bestC]} معاً.`;
+        } else if (remS[bestR] === 0) {
+          rowDone[bestR] = true;
+          msg += `تم استنفاد عرض ${prob.sources[bestR]} وشطب صفه.`;
+        } else {
+          colDone[bestC] = true;
+          msg += `تم إشباع طلب ${prob.destinations[bestC]} وشطب عموده.`;
+        }
+
+        history.push({
+          alloc: deepClone(alloc),
+          remS: [...remS],
+          remD: [...remD],
+          rowDone: [...rowDone],
+          colDone: [...colDone],
+          activeCell: [bestR, bestC],
+          rowPenalties,
+          colPenalties,
+          maxPenaltyType: maxPenType,
+          maxPenaltyIndex: maxPenIdx,
+          totalCost,
+          explanation: msg
+        });
+      }
+
+      history[history.length - 1].explanation += ` — اكتمل الحل المبدئي بطريقة VAM بإجمالي تكلفة $${totalCost}!`;
+      return { steps: history, totalCost };
+    }
+
+    // =========================================================================
+    // 4. UI Rendering Functions
+    // =========================================================================
+    function recomputeAll() {
+      const balanced = balanceProblem(problem);
+      const resNWCR = solveNWCR(balanced);
+      const resLCM = solveLCM(balanced);
+      const resVAM = solveVAM(balanced);
+
+      comparisonResults = {
+        NWCR: resNWCR.totalCost,
+        LCM: resLCM.totalCost,
+        VAM: resVAM.totalCost
+      };
+
+      if (currentMethod === 'NWCR') steps = resNWCR.steps;
+      else if (currentMethod === 'LCM') steps = resLCM.steps;
+      else steps = resVAM.steps;
+
+      currentStepIndex = Math.min(currentStepIndex, steps.length - 1);
+      renderAll(balanced);
+    }
+
+    function renderAll(balanced) {
+      const state = steps[currentStepIndex];
+
+      // Update Step & Explanation Banner
+      document.getElementById('step-badge').textContent = `الخطوة ${currentStepIndex} / ${steps.length - 1}`;
+      document.getElementById('method-badge').textContent = currentMethod;
+      document.getElementById('explanation-text').textContent = state.explanation;
+      document.getElementById('current-cost-display').textContent = `$${state.totalCost.toLocaleString()}`;
+
+      renderMatrix(balanced, state);
+      renderNetworkSVG(balanced, state);
+      renderComparisonDashboard();
+    }
+
+    function renderMatrix(prob, state) {
+      const container = document.getElementById('matrix-container');
+      const m = prob.supply.length;
+      const n = prob.demand.length;
+      const isVAM = currentMethod === 'VAM';
+
+      let html = `<table class="w-full border-separate border-spacing-1.5 text-center text-xs sm:text-sm">`;
+      html += `<thead><tr>`;
+      html += `<th class="p-2 rounded-xl bg-slate-900/70 border border-white/10 text-slate-300 font-bold min-w-[90px]">المصدر / الوجهة</th>`;
+      for (let j = 0; j < n; j++) {
+        const crossed = state.colDone[j] ? 'opacity-40 line-through' : '';
+        html += `<th class="p-2 rounded-xl bg-slate-900/70 border border-white/10 text-cyan-200 font-bold min-w-[82px] ${crossed}">${prob.destinations[j]}</th>`;
+      }
+      html += `<th class="p-2 rounded-xl bg-emerald-950/50 border border-emerald-500/30 text-emerald-300 font-bold min-w-[78px]">العرض</th>`;
+      if (isVAM) {
+        html += `<th class="p-2 rounded-xl bg-amber-950/40 border border-amber-500/30 text-amber-300 font-bold min-w-[72px]">غرامة الصف</th>`;
+      }
+      html += `</tr></thead><tbody>`;
+
+      for (let i = 0; i < m; i++) {
+        html += `<tr>`;
+        const rowCrossed = state.rowDone[i] ? 'opacity-40 line-through' : '';
+        html += `<td class="p-2.5 rounded-xl bg-slate-900/70 border border-white/10 text-white font-bold ${rowCrossed}">${prob.sources[i]}</td>`;
+
+        for (let j = 0; j < n; j++) {
+          const isActive = state.activeCell && state.activeCell[0] === i && state.activeCell[1] === j;
+          const val = state.alloc[i][j];
+          const isCrossed = (state.rowDone[i] || state.colDone[j]) && val === null;
+
+          let cls = 'relative h-16 sm:h-[72px] rounded-xl border transition-all duration-300 bg-slate-900/45 border-white/10';
+          if (isActive) cls += ' cell-active';
+          else if (val !== null) cls += ' cell-allocated';
+          else if (isCrossed) cls += ' cell-crossed';
+
+          html += `<td class="${cls}">`;
+          html += `<span class="absolute top-1.5 left-1.5 text-[10px] sm:text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-slate-950/80 border border-white/10 text-slate-300">$${prob.costs[i][j]}</span>`;
+          if (val !== null) {
+            html += `<div class="text-lg sm:text-2xl font-black text-emerald-300 pt-2">${val}</div>`;
+          } else if (isCrossed) {
+            html += `<div class="text-rose-400/70 font-bold text-sm pt-2">✕</div>`;
+          } else {
+            html += `<div class="text-slate-600 text-xs pt-2">—</div>`;
+          }
+          html += `</td>`;
+        }
+
+        // Remaining Supply
+        html += `<td class="p-2 rounded-xl bg-emerald-950/30 border border-emerald-500/20 font-extrabold text-emerald-300">
+          <div>${state.remS[i]}</div>
+          <div class="text-[10px] text-emerald-500/70 font-normal">من ${prob.supply[i]}</div>
+        </td>`;
+
+        // Row Penalty (VAM)
+        if (isVAM) {
+          const pen = state.rowPenalties ? state.rowPenalties[i] : null;
+          const isMax = state.maxPenaltyType === 'row' && state.maxPenaltyIndex === i;
+          const pCls = isMax
+            ? 'p-2 rounded-xl border penalty-max'
+            : 'p-2 rounded-xl bg-amber-950/20 border border-amber-500/15 text-amber-200/80 font-bold';
+          html += `<td class="${pCls}">${pen !== null ? pen : '—'}</td>`;
+        }
+
+        html += `</tr>`;
+      }
+
+      // Demand Row
+      html += `<tr>`;
+      html += `<td class="p-2 rounded-xl bg-cyan-950/40 border border-cyan-500/30 text-cyan-300 font-bold">الطلب</td>`;
+      for (let j = 0; j < n; j++) {
+        html += `<td class="p-2 rounded-xl bg-cyan-950/30 border border-cyan-500/20 font-extrabold text-cyan-300">
+          <div>${state.remD[j]}</div>
+          <div class="text-[10px] text-cyan-400/70 font-normal">من ${prob.demand[j]}</div>
+        </td>`;
+      }
+      const totalS = prob.supply.reduce((a, b) => a + b, 0);
+      html += `<td class="p-2 rounded-xl bg-white/5 border border-white/10 font-black text-white text-xs">${totalS}</td>`;
+      if (isVAM) html += `<td class="p-2 rounded-xl bg-transparent"></td>`;
+      html += `</tr>`;
+
+      // Column Penalty Row (VAM)
+      if (isVAM) {
+        html += `<tr>`;
+        html += `<td class="p-2 rounded-xl bg-amber-950/40 border border-amber-500/30 text-amber-300 font-bold text-xs">غرامة العمود</td>`;
+        for (let j = 0; j < n; j++) {
+          const pen = state.colPenalties ? state.colPenalties[j] : null;
+          const isMax = state.maxPenaltyType === 'col' && state.maxPenaltyIndex === j;
+          const pCls = isMax
+            ? 'p-2 rounded-xl border penalty-max'
+            : 'p-2 rounded-xl bg-amber-950/20 border border-amber-500/15 text-amber-200/80 font-bold';
+          html += `<td class="${pCls}">${pen !== null ? pen : '—'}</td>`;
+        }
+        html += `<td colspan="2"></td></tr>`;
+      }
+
+      html += `</tbody></table>`;
+      container.innerHTML = html;
+    }
+
+    function renderNetworkSVG(prob, state) {
+      const svg = document.getElementById('network-svg');
+      const m = prob.supply.length;
+      const n = prob.demand.length;
+
+      const W = 560, H = 360;
+      const srcX = 465; // Sources on the RIGHT (RTL flow)
+      const dstX = 95;  // Destinations on the LEFT
+
+      const srcY = i => 55 + (i * (H - 110)) / Math.max(m - 1, 1);
+      const dstY = j => 50 + (j * (H - 100)) / Math.max(n - 1, 1);
+
+      let maxAlloc = 1;
+      for (let i = 0; i < m; i++) {
+        for (let j = 0; j < n; j++) {
+          if (state.alloc[i][j] && state.alloc[i][j] > maxAlloc) maxAlloc = state.alloc[i][j];
+        }
+      }
+
+      let content = `
+        <defs>
+          <linearGradient id="gradLine" x1="100%" y1="0%" x2="0%" y2="0%">
+            <stop offset="0%" stop-color="#10b981"/>
+            <stop offset="100%" stop-color="#00f2fe"/>
+          </linearGradient>
+        </defs>
+      `;
+
+      // Draw faint background edges for all routes
+      for (let i = 0; i < m; i++) {
+        for (let j = 0; j < n; j++) {
+          const y1 = m === 1 ? H / 2 : srcY(i);
+          const y2 = n === 1 ? H / 2 : dstY(j);
+          const cx1 = srcX - 130, cx2 = dstX + 130;
+          content += `<path d="M ${srcX} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${dstX} ${y2}" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1.2"/>`;
+        }
+      }
+
+      // Draw allocated shipment paths
+      for (let i = 0; i < m; i++) {
+        for (let j = 0; j < n; j++) {
+          const qty = state.alloc[i][j];
+          if (qty === null || qty === 0) continue;
+
+          const y1 = m === 1 ? H / 2 : srcY(i);
+          const y2 = n === 1 ? H / 2 : dstY(j);
+          const cx1 = srcX - 130, cx2 = dstX + 130;
+          const isActive = state.activeCell && state.activeCell[0] === i && state.activeCell[1] === j;
+          const strokeW = 2 + (qty / maxAlloc) * 5;
+          const routeCost = qty * prob.costs[i][j];
+          const tip = `${prob.sources[i]} ← ${prob.destinations[j]}: ${qty} وحدات × $${prob.costs[i][j]} = $${routeCost}`;
+
+          // Base glowing path
+          content += `<path d="M ${srcX} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${dstX} ${y2}"
+            fill="none"
+            stroke="${isActive ? '#00f2fe' : 'url(#gradLine)'}"
+            stroke-opacity="${isActive ? '0.95' : '0.55'}"
+            stroke-width="${strokeW}"
+            class="cursor-pointer transition-all"
+            onmousemove="showTooltip(event, '${tip}')"
+            onmouseleave="hideTooltip()"
+          />`;
+
+          // Animated dashed particles
+          content += `<path d="M ${srcX} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${dstX} ${y2}"
+            fill="none"
+            stroke="${isActive ? '#ffffff' : '#00f2fe'}"
+            stroke-width="${Math.max(1.5, strokeW * 0.4)}"
+            stroke-linecap="round"
+            class="${isActive ? 'flow-line-active' : 'flow-line-animated'} pointer-events-none"
+          />`;
+        }
+      }
+
+      // Draw Source Nodes (Right side)
+      for (let i = 0; i < m; i++) {
+        const y = m === 1 ? H / 2 : srcY(i);
+        const done = state.rowDone[i];
+        content += `
+          <g>
+            <circle cx="${srcX}" cy="${y}" r="20" fill="${done ? '#064e3b' : '#0f172a'}" stroke="${done ? '#10b981' : '#00f2fe'}" stroke-width="2.5"/>
+            <text x="${srcX}" y="${y + 4}" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="800">${state.remS[i]}</text>
+            <text x="${srcX + 30}" y="${y + 4}" text-anchor="start" fill="#e2e8f0" font-size="11" font-weight="700">${prob.sources[i]}</text>
+          </g>
+        `;
+      }
+
+      // Draw Destination Nodes (Left side)
+      for (let j = 0; j < n; j++) {
+        const y = n === 1 ? H / 2 : dstY(j);
+        const done = state.colDone[j];
+        content += `
+          <g>
+            <circle cx="${dstX}" cy="${y}" r="20" fill="${done ? '#064e3b' : '#0f172a'}" stroke="${done ? '#10b981' : '#f59e0b'}" stroke-width="2.5"/>
+            <text x="${dstX}" y="${y + 4}" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="800">${state.remD[j]}</text>
+            <text x="${dstX - 30}" y="${y + 4}" text-anchor="end" fill="#e2e8f0" font-size="11" font-weight="700">${prob.destinations[j]}</text>
+          </g>
+        `;
+      }
+
+      svg.innerHTML = content;
+    }
+
+    function renderComparisonDashboard() {
+      const container = document.getElementById('comparison-bars');
+      const maxVal = Math.max(comparisonResults.NWCR, comparisonResults.LCM, comparisonResults.VAM, 1);
+
+      const items = [
+        { key: 'VAM', label: 'فوغل التقريبية (VAM)', color: 'from-emerald-400 to-cyan-400', text: 'text-emerald-300', badge: 'الأفضل ⭐' },
+        { key: 'LCM', label: 'أقل تكلفة (LCM)', color: 'from-sky-400 to-indigo-400', text: 'text-sky-300', badge: '' },
+        { key: 'NWCR', label: 'الزاوية الشمالية الغربية (NWCR)', color: 'from-amber-400 to-rose-400', text: 'text-amber-300', badge: '' }
+      ];
+
+      container.innerHTML = items.map(item => {
+        const val = comparisonResults[item.key];
+        const pct = Math.round((val / maxVal) * 100);
+        const activeRing = currentMethod === item.key ? 'border-cyan-400/60 bg-cyan-500/10' : 'border-white/10 bg-slate-900/50';
+        return `
+          <div onclick="selectMethod('${item.key}')" class="cursor-pointer rounded-xl p-3.5 border transition-all hover:border-cyan-400/40 ${activeRing}">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs sm:text-sm font-bold text-white flex items-center gap-1.5">
+                ${item.label}
+                ${item.badge ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">${item.badge}</span>` : ''}
+              </span>
+              <span class="text-lg font-black ${item.text}">$${val.toLocaleString()}</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-950 overflow-hidden">
+              <div class="h-full rounded-full bg-gradient-to-l ${item.color} transition-all duration-700" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const savedVsNWCR = comparisonResults.NWCR - comparisonResults.VAM;
+      const savedVsLCM = comparisonResults.LCM - comparisonResults.VAM;
+      const savingsEl = document.getElementById('savings-text');
+      if (savedVsNWCR > 0) {
+        savingsEl.textContent = `توفر VAM مبلغ $${savedVsNWCR.toLocaleString()} مقارنة بـ NWCR` + (savedVsLCM > 0 ? ` و $${savedVsLCM.toLocaleString()} مقارنة بـ LCM!` : '!');
+      } else {
+        savingsEl.textContent = `طريقة VAM حققت أفضل تكلفة ($${comparisonResults.VAM.toLocaleString()})`;
+      }
+    }
+
+    // =========================================================================
+    // 5. Tooltip Helpers
+    // =========================================================================
+    function showTooltip(e, text) {
+      const tt = document.getElementById('svg-tooltip');
+      tt.textContent = text;
+      tt.style.left = `${e.clientX + 12}px`;
+      tt.style.top = `${e.clientY - 36}px`;
+      tt.classList.remove('hidden');
+    }
+    function hideTooltip() {
+      document.getElementById('svg-tooltip').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 6. Controls & Events
+    // =========================================================================
+    function selectPreset(key) {
+      stopAutoPlay();
+      currentPresetKey = key;
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.className = 'preset-btn flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10';
+      });
+      const activeBtn = document.getElementById(`preset-${key}`);
+      activeBtn.className = 'preset-btn flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all border border-cyan-400/50 bg-cyan-500/20 text-cyan-200 shadow-[0_0_15px_rgba(0,242,254,0.2)]';
+
+      const editor = document.getElementById('custom-editor');
+      if (key === 'custom') {
+        editor.classList.remove('hidden');
+        rebuildCustomInputs();
+      } else {
+        editor.classList.add('hidden');
+        problem = deepClone(PRESETS[key]);
+        currentStepIndex = 0;
+        recomputeAll();
+      }
+    }
+
+    function selectMethod(method) {
+      stopAutoPlay();
+      currentMethod = method;
+
+      document.querySelectorAll('.method-tab').forEach(tab => {
+        tab.className = 'method-tab flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 flex items-center justify-center gap-2';
+      });
+      const activeTab = document.getElementById(`tab-${method}`);
+      activeTab.className = 'method-tab flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all border border-cyan-400 bg-gradient-to-l from-cyan-500/25 to-emerald-500/20 text-white shadow-[0_0_20px_rgba(0,242,254,0.2)] flex items-center justify-center gap-2';
+
+      currentStepIndex = 0;
+      recomputeAll();
+    }
+
+    function nextStep() {
+      if (currentStepIndex < steps.length - 1) {
+        currentStepIndex++;
+        renderAll(balanceProblem(problem));
+      } else {
+        stopAutoPlay();
+      }
+    }
+
+    function prevStep() {
+      stopAutoPlay();
+      if (currentStepIndex > 0) {
+        currentStepIndex--;
+        renderAll(balanceProblem(problem));
+      }
+    }
+
+    function resetSolver() {
+      stopAutoPlay();
+      currentStepIndex = 0;
+      renderAll(balanceProblem(problem));
+    }
+
+    function jumpToFinal() {
+      stopAutoPlay();
+      currentStepIndex = steps.length - 1;
+      renderAll(balanceProblem(problem));
+    }
+
+    function toggleAutoPlay() {
+      if (autoPlayTimer) {
+        stopAutoPlay();
+        return;
+      }
+      if (currentStepIndex >= steps.length - 1) currentStepIndex = 0;
+      const btn = document.getElementById('btn-autoplay');
+      btn.innerHTML = '<i class="fa-solid fa-pause ml-1"></i>إيقاف مؤقت';
+      autoPlayTimer = setInterval(() => {
+        if (currentStepIndex < steps.length - 1) {
+          currentStepIndex++;
+          renderAll(balanceProblem(problem));
+        } else {
+          stopAutoPlay();
+        }
+      }, 1300);
+    }
+
+    function stopAutoPlay() {
+      if (autoPlayTimer) {
+        clearInterval(autoPlayTimer);
+        autoPlayTimer = null;
+      }
+      const btn = document.getElementById('btn-autoplay');
+      if (btn) btn.innerHTML = '<i class="fa-solid fa-play ml-1"></i>تشغيل تلقائي';
+    }
+
+    // =========================================================================
+    // 7. Custom Problem Editor Logic
+    // =========================================================================
+    function rebuildCustomInputs() {
+      const m = parseInt(document.getElementById('custom-rows').value, 10);
+      const n = parseInt(document.getElementById('custom-cols').value, 10);
+      const wrapper = document.getElementById('custom-grid-wrapper');
+
+      let html = `<table class="w-full border-separate border-spacing-1.5 text-center text-xs">`;
+      html += `<thead><tr><th class="p-1.5 text-slate-400">المصدر \\ الوجهة</th>`;
+      for (let j = 0; j < n; j++) html += `<th class="p-1.5 text-cyan-300">وجهة ${j + 1}</th>`;
+      html += `<th class="p-1.5 text-emerald-300">العرض</th></tr></thead><tbody>`;
+
+      for (let i = 0; i < m; i++) {
+        html += `<tr><td class="p-1.5 font-bold text-slate-200">مصدر ${i + 1}</td>`;
+        for (let j = 0; j < n; j++) {
+          const defVal = (problem.costs[i] && problem.costs[i][j] !== undefined) ? problem.costs[i][j] : (5 + ((i * 3 + j * 2) % 10));
+          html += `<td><input id="c-${i}-${j}" type="number" min="0" value="${defVal}" class="matrix-input w-16 py-1.5 text-xs"/></td>`;
+        }
+        const defS = problem.supply[i] !== undefined ? problem.supply[i] : 40;
+        html += `<td><input id="s-${i}" type="number" min="1" value="${defS}" class="matrix-input w-20 py-1.5 text-xs border-emerald-500/40 text-emerald-300"/></td></tr>`;
+      }
+
+      html += `<tr><td class="p-1.5 font-bold text-cyan-300">الطلب</td>`;
+      for (let j = 0; j < n; j++) {
+        const defD = problem.demand[j] !== undefined ? problem.demand[j] : 30;
+        html += `<td><input id="d-${j}" type="number" min="1" value="${defD}" class="matrix-input w-16 py-1.5 text-xs border-cyan-500/40 text-cyan-300"/></td>`;
+      }
+      html += `<td></td></tr></tbody></table>`;
+      wrapper.innerHTML = html;
+    }
+
+    function applyCustomProblem() {
+      const m = parseInt(document.getElementById('custom-rows').value, 10);
+      const n = parseInt(document.getElementById('custom-cols').value, 10);
+      const costs = [];
+      const supply = [];
+      const demand = [];
+
+      for (let i = 0; i < m; i++) {
+        const row = [];
+        for (let j = 0; j < n; j++) {
+          row.push(Math.max(0, parseFloat(document.getElementById(`c-${i}-${j}`).value) || 0));
+        }
+        costs.push(row);
+        supply.push(Math.max(1, parseFloat(document.getElementById(`s-${i}`).value) || 1));
+      }
+      for (let j = 0; j < n; j++) {
+        demand.push(Math.max(1, parseFloat(document.getElementById(`d-${j}`).value) || 1));
+      }
+
+      problem = {
+        name: 'مشكلة مخصصة',
+        sources: Array.from({ length: m }, (_, i) => `مصدر ${i + 1}`),
+        destinations: Array.from({ length: n }, (_, j) => `وجهة ${j + 1}`),
+        supply,
+        demand,
+        costs
+      };
+
+      const balanced = balanceProblem(problem);
+      const notice = document.getElementById('balance-notice');
+      if (!balanced.isBalanced) {
+        notice.classList.remove('hidden');
+        document.getElementById('balance-notice-text').textContent = balanced.balanceMessage;
+      } else {
+        notice.classList.add('hidden');
+      }
+
+      currentStepIndex = 0;
+      recomputeAll();
+    }
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', () => {
+      recomputeAll();
+    });
+  </script>
+</body>
+</html>
